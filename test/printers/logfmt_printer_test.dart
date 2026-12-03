@@ -56,5 +56,26 @@ void main() {
     expect(output, isNot(contains('error=')));
   });
 
+  test('escapes quotes, backslashes and newlines in values', () {
+    var output = printer.log(LogEvent(
+      Level.info,
+      'say "hi"\\there\nnext',
+      error: 'bad "err"',
+    ))[0];
+    expect(output, contains(r'msg="say \"hi\"\\there\nnext"'));
+    expect(output, contains(r'error="bad \"err\""'));
+    expect(output, isNot(contains('\n')));
+
+    output = printer.log(LogEvent(Level.info, {'k': 'a"b'}))[0];
+    expect(output, contains(r'k="a\"b"'));
+  });
+
+  test('non-string, non-map messages are not dropped', () {
+    expect(printer.log(LogEvent(Level.info, 42))[0], contains('msg="42"'));
+    expect(
+        printer.log(LogEvent(Level.info, [1, 2]))[0], contains('msg="[1, 2]"'));
+    expect(printer.log(LogEvent(Level.info, null))[0], isNot(contains('msg=')));
+  });
+
   test('handles a stacktrace', () {}, skip: 'TODO');
 }
