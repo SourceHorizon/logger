@@ -21,28 +21,43 @@ class LogfmtPrinter extends LogPrinter {
     var output = StringBuffer('level=${levelPrefixes[event.level]}');
     final message = event.message;
     if (message is Map) {
-      message.entries.forEach((entry) {
+      for (final entry in message.entries) {
+        final key = _formatKey(entry.key);
         if (entry.value is num) {
-          output.write(' ${entry.key}=${entry.value}');
+          output.write(' $key=${entry.value}');
         } else {
-          output.write(' ${entry.key}="${_escape(entry.value)}"');
+          output.write(' $key="${escape(entry.value)}"');
         }
-      });
+      }
     } else if (message != null) {
-      output.write(' msg="${_escape(message)}"');
+      output.write(' msg="${escape(message)}"');
     }
     if (event.error != null) {
-      output.write(' error="${_escape(event.error)}"');
+      output.write(' error="${escape(event.error)}"');
     }
 
     return [output.toString()];
   }
 
-  /// Escapes characters that would otherwise terminate the quoted logfmt value
+  /// Escapes characters that would otherwise terminate a quoted logfmt value
   /// or split the record over multiple lines.
-  static String _escape(Object? value) => '$value'
+  ///
+  /// Override to customize how keys and values are escaped.
+  String escape(Object? value) => '$value'
       .replaceAll(r'\', r'\\')
       .replaceAll('"', r'\"')
       .replaceAll('\n', r'\n')
       .replaceAll('\r', r'\r');
+
+  /// Keys are written bare unless they are empty or contain characters that
+  /// are not allowed in an unquoted logfmt key, in which case they are quoted.
+  String _formatKey(Object? key) {
+    final raw = '$key';
+    if (raw.isEmpty || _needsQuoting.hasMatch(raw)) {
+      return '"${escape(key)}"';
+    }
+    return escape(key);
+  }
+
+  static final _needsQuoting = RegExp(r'[\s="\\]');
 }
