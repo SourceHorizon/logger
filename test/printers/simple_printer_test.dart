@@ -1,7 +1,20 @@
+import 'dart:convert';
+
 import 'package:logger/logger.dart';
 import 'package:test/test.dart';
 
 const ansiEscapeLiteral = '\x1B';
+
+class _WithToJson {
+  final Object? Function() _toJson;
+
+  _WithToJson(this._toJson);
+
+  Object? toJson() => _toJson();
+
+  @override
+  String toString() => 'custom';
+}
 
 void main() {
   var event = LogEvent(
@@ -101,5 +114,72 @@ void main() {
       plainPrinter.log(withFunction)[0],
       '[D]  $expectedMessage  ERROR: some error',
     );
+  });
+
+  group('message that is not JSON encodable', () {
+    String print(dynamic message) =>
+        plainPrinter.log(LogEvent(Level.debug, message))[0];
+
+    var date = DateTime.utc(2020);
+
+    test('falls back to toString for values', () {
+      expect(print({'at': date}), '[D]  {"at":"2020-01-01 00:00:00.000Z"}');
+      expect(print([date, 1]), '[D]  ["2020-01-01 00:00:00.000Z",1]');
+    });
+
+    test('falls back to toString for NaN', () {
+      expect(print([double.nan]), '[D]  ["NaN"]');
+    }, testOn: 'vm'); // The SDK's JsonEncoder asserts on NaN when run as JS.
+
+    test('falls back to toString for non-String keys and Sets', () {
+      expect(print({1: 'one'}), '[D]  "{1: one}"');
+      expect(print({1, 2}), '[D]  "{1, 2}"');
+    });
+
+    test('keeps toJson output next to values that need the fallback', () {
+      var user = _WithToJson(() => {'id': 1});
+
+      expect(print([user]), '[D]  [{"id":1}]');
+      expect(
+        print([user, date]),
+        '[D]  [{"id":1},"2020-01-01 00:00:00.000Z"]',
+      );
+    });
+
+    test('keeps every kind of encodable toJson output', () {
+      var results = [
+        null,
+        true,
+        'text',
+        1.5,
+        [1],
+        <dynamic, dynamic>{'a': 1},
+      ];
+
+      expect(
+        print([for (var result in results) _WithToJson(() => result)]),
+        '[D]  [null,true,"text",1.5,[1],{"a":1}]',
+      );
+    });
+
+    test('falls back to toString when toJson is unusable', () {
+      var broken = _WithToJson(() => throw StateError('broken'));
+      var returnsDate = _WithToJson(() => date);
+      var returnsIntKey = _WithToJson(() => {1: 'one'});
+
+      expect(
+        print([broken, returnsDate, returnsIntKey]),
+        '[D]  ["custom","custom","custom"]',
+      );
+    });
+
+    test('still throws when toJson overflows the stack', () {
+      Object? overflow() => _WithToJson(overflow).toJson();
+
+      expect(
+        () => print([_WithToJson(overflow)]),
+        throwsA(isA<JsonUnsupportedObjectError>()),
+      );
+    });
   });
 }

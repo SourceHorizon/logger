@@ -51,10 +51,34 @@ class SimplePrinter extends LogPrinter {
   String _stringifyMessage(dynamic message) {
     final finalMessage = message is Function ? message() : message;
     if (finalMessage is Map || finalMessage is Iterable) {
-      var encoder = const JsonEncoder.withIndent(null);
+      var encoder = const JsonEncoder.withIndent(null, _toEncodable);
       return encoder.convert(finalMessage);
     } else {
       return finalMessage.toString();
     }
   }
+
+  // Handles any object that is causing JsonEncoder() problems
+  static Object? _toEncodable(dynamic object) {
+    try {
+      final json = object.toJson();
+      if (_isEncodable(json)) return json;
+    } on StackOverflowError {
+      // Endless `toJson()` data: retrying could cut it off silently or hang.
+      rethrow;
+    } catch (_) {
+      // No usable `toJson()`.
+    }
+    return object.toString();
+  }
+
+  // JsonEncoder() throws if the result of `toJson()` is anything else.
+  static bool _isEncodable(Object? json) =>
+      json == null ||
+      json is bool ||
+      json is String ||
+      json is List ||
+      (json is num && json.isFinite) ||
+      json is Map<String, Object?> ||
+      (json is Map && json.keys.every((key) => key is String));
 }
