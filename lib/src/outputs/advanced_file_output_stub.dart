@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:meta/meta.dart';
 
@@ -72,14 +71,14 @@ class AdvancedFileOutput extends LogOutput {
     String latestFileName = 'latest.log',
     String Function(DateTime timestamp)? fileNameFormatter,
     int? maxRotatedFilesCount,
-    Comparator<File>? fileSorter,
+    Comparator<dynamic>? fileSorter,
     Duration fileUpdateDuration = const Duration(minutes: 1),
   }) {
     throw UnsupportedError("Not supported on this platform.");
   }
 
   @protected
-  File createFile(String path) {
+  dynamic createFile(String path) {
     throw UnsupportedError("Not supported on this platform.");
   }
 
